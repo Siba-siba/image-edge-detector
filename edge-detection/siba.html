@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edge Detection</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #0f0f1a;
+    --border: #1e1e3a;
+    --accent: #00ffaa;
+    --accent2: #ff3366;
+    --accent3: #3388ff;
+    --text: #c8c8e0;
+    --dim: #555577;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Barlow Condensed', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,255,170,0.02);
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--dim); }
+  .status-bar {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    display: flex;
+    gap: 24px;
+  }
+  .status-bar .val { color: var(--accent); }
+
+  /* Layout */
+  .app {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    flex: 1;
+    gap: 0;
+  }
+
+  /* Sidebar */
+  aside {
+    border-right: 1px solid var(--border);
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    background: var(--panel);
+    overflow-y: auto;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  /* Algorithm selector */
+  .algo-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .algo-tab {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .algo-tab::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: transparent;
+    transition: background 0.15s;
+  }
+  .algo-tab:hover { color: var(--text); border-color: var(--dim); }
+  .algo-tab.active {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(0,255,170,0.04);
+  }
+  .algo-tab.active::before { background: var(--accent); }
+  .algo-tab .tag {
+    float: right;
+    font-size: 9px;
+    color: var(--dim);
+    letter-spacing: 0;
+  }
+  .algo-tab.active .tag { color: var(--accent); opacity: 0.6; }
+
+  /* Sliders */
+  .param-group { display: flex; flex-direction: column; gap: 14px; }
+  .param { display: flex; flex-direction: column; gap: 6px; }
+  .param-header {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .param-name { color: var(--text); letter-spacing: 1px; }
+  .param-val { color: var(--accent); }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+  input[type=range].accent2::-webkit-slider-thumb { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  input[type=range].accent3::-webkit-slider-thumb { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+
+  /* Toggle */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+    letter-spacing: 1px;
+  }
+  .toggle {
+    position: relative;
+    width: 32px; height: 16px;
+  }
+  .toggle input { display: none; }
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    left: 2px; top: 2px;
+    width: 12px; height: 12px;
+    background: var(--dim);
+    transition: all 0.2s;
+  }
+  .toggle input:checked + .toggle-track { background: rgba(0,255,170,0.2); }
+  .toggle input:checked + .toggle-track::after { transform: translateX(16px); background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  /* Upload */
+  .upload-area {
+    border: 1px dashed var(--border);
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .upload-area:hover { border-color: var(--accent); background: rgba(0,255,170,0.03); }
+  .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 24px; margin-bottom: 8px; }
+  .upload-text { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 1px; }
+  .upload-text strong { color: var(--accent); display: block; margin-bottom: 4px; }
+
+  /* Action button */
+  .btn-run {
+    padding: 12px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-run::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s;
+    z-index: 0;
+  }
+  .btn-run:hover::before { transform: scaleX(1); }
+  .btn-run:hover { color: var(--bg); }
+  .btn-run span { position: relative; z-index: 1; }
+  .btn-run:disabled { border-color: var(--dim); color: var(--dim); cursor: not-allowed; }
+  .btn-run:disabled::before { display: none; }
+
+  /* Main canvas area */
+  main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .view-bar {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    background: rgba(255,255,255,0.01);
+  }
+  .view-tab {
+    padding: 12px 20px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    cursor: pointer;
+    letter-spacing: 1px;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+  }
+  .view-tab:hover { color: var(--text); }
+  .view-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .canvas-area {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .canvas-area.single { grid-template-columns: 1fr; }
+
+  .canvas-panel {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .canvas-panel-header {
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.02);
+  }
+  .canvas-panel-header .badge {
+    padding: 2px 6px;
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  .badge-orig { color: var(--accent3); border: 1px solid var(--accent3); }
+  .badge-edge { color: var(--accent); border: 1px solid var(--accent); }
+
+  .canvas-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  canvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  /* Drop overlay */
+  .drop-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: 2px;
+  }
+  .drop-overlay .big { font-size: 40px; }
+  .drop-overlay.hidden { display: none; }
+
+  /* Processing overlay */
+  .processing-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(10,10,15,0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    z-index: 10;
+    display: none;
+  }
+  .processing-overlay.show { display: flex; }
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Download */
+  .btn-dl {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-dl:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Info panels */
+  .info-strip {
+    display: flex;
+    gap: 1px;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+  }
+  .info-cell {
+    flex: 1;
+    background: var(--panel);
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 1px;
+  }
+  .info-cell .val { color: var(--text); margin-top: 2px; font-size: 12px; }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .app { grid-template-columns: 1fr; }
+    aside { border-right: none; border-bottom: 1px solid var(--border); }
+    .canvas-area { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span>//</span> EDGE_DETECT <span>v2.4</span></div>
+  <div class="status-bar">
+    <span>ALGO: <span class="val" id="hdr-algo">SOBEL</span></span>
+    <span>DIM: <span class="val" id="hdr-dim">—</span></span>
+    <span>EDGES: <span class="val" id="hdr-edges">—</span></span>
+  </div>
+</header>
+
+<div class="app">
+  <aside>
+
+    <!-- Upload -->
+    <div>
+      <div class="section-label">Input</div>
+      <div class="upload-area" id="upload-area">
+        <input type="file" id="file-input" accept="image/*">
+        <div class="upload-icon">⬆</div>
+        <div class="upload-text"><strong>Upload Image</strong>or drag & drop</div>
+      </div>
+    </div>
+
+    <!-- Algorithm -->
+    <div>
+      <div class="section-label">Algorithm</div>
+      <div class="algo-tabs">
+        <button class="algo-tab active" data-algo="sobel">
+          SOBEL<span class="tag">GRADIENT</span>
+        </button>
+        <button class="algo-tab" data-algo="canny">
+          CANNY<span class="tag">OPTIMAL</span>
+        </button>
+        <button class="algo-tab" data-algo="prewitt">
+          PREWITT<span class="tag">GRADIENT</span>
+        </button>
+        <button class="algo-tab" data-algo="laplacian">
+          LAPLACIAN<span class="tag">2ND ORDER</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Parameters -->
+    <div>
+      <div class="section-label">Parameters</div>
+      <div class="param-group" id="params-sobel">
+        <div class="param">
+          <div class="param-header"><span class="param-name">THRESHOLD</span><span class="param-val" id="val-sobel-thresh">80</span></div>
+          <input type="range" class="accent" min="0" max="255" value="80" id="sobel-thresh">
+        </div>
+        <div class="param">
+          <div class="param-header"><span class="param-name">BLUR RADIUS</span><span class="param-val" id="val-sobel-blur">1</span></div>
+          <input type="range" class="accent3" min="0" max="5" value="1" id="sobel-blur">
+        </div>
+      </div>
+
+      <div class="param-group" id="params-canny" style="display:none">
+        <div class="param">
+          <div class="param-header"><span class="param-name">LOW THRESH</span><span class="param-val" id="val-canny-lo">50</span></div>
+          <input type="range" class="accent3" min="0" max="255" value="50" id="canny-lo">
+        </div>
+        <div class="param">
+          <div class="param-header"><span class="param-name">HIGH THRESH</span><span class="param-val" id="val-canny-hi">150</span></div>
+          <input type="range" class="accent2" min="0" max="255" value="150" id="canny-hi">
+        </div>
+        <div class="param">
+          <div class="param-header"><span class="param-name">BLUR RADIUS</span><span class="param-val" id="val-canny-blur">2</span></div>
+          <input type="range" class="accent" min="1" max="6" value="2" id="canny-blur">
+        </div>
+      </div>
+
+      <div class="param-group" id="params-prewitt" style="display:none">
+        <div class="param">
+          <div class="param-header"><span class="param-name">THRESHOLD</span><span class="param-val" id="val-prewitt-thresh">80</span></div>
+          <input type="range" class="accent" min="0" max="255" value="80" id="prewitt-thresh">
+        </div>
+        <div class="param">
+          <div class="param-header"><span class="param-name">BLUR RADIUS</span><span class="param-val" id="val-prewitt-blur">1</span></div>
+          <input type="range" class="accent3" min="0" max="5" value="1" id="prewitt-blur">
+        </div>
+      </div>
+
+      <div class="param-group" id="params-laplacian" style="display:none">
+        <div class="param">
+          <div class="param-header"><span class="param-name">THRESHOLD</span><span class="param-val" id="val-lap-thresh">30</span></div>
+          <input type="range" class="accent" min="0" max="255" value="30" id="lap-thresh">
+        </div>
+        <div class="param">
+          <div class="param-header"><span class="param-name">BLUR RADIUS</span><span class="param-val" id="val-lap-blur">2</span></div>
+          <input type="range" class="accent3" min="0" max="6" value="2" id="lap-blur">
+        </div>
+      </div>
+    </div>
+
+    <!-- Options -->
+    <div>
+      <div class="section-label">Options</div>
+      <div class="param-group" style="gap:10px">
+        <div class="toggle-row">
+          <span>INVERT OUTPUT</span>
+          <label class="toggle"><input type="checkbox" id="opt-invert"><div class="toggle-track"></div></label>
+        </div>
+        <div class="toggle-row">
+          <span>GRAYSCALE IN</span>
+          <label class="toggle"><input type="checkbox" id="opt-gray" checked><div class="toggle-track"></div></label>
+        </div>
+        <div class="toggle-row">
+          <span>AUTO-PROCESS</span>
+          <label class="toggle"><input type="checkbox" id="opt-auto" checked><div class="toggle-track"></div></label>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-run" id="btn-run" disabled><span>▶ PROCESS</span></button>
+
+  </aside>
+
+  <main>
+    <div class="view-bar">
+      <button class="view-tab active" data-view="split">SPLIT VIEW</button>
+      <button class="view-tab" data-view="original">ORIGINAL</button>
+      <button class="view-tab" data-view="edges">EDGES</button>
+    </div>
+
+    <div class="canvas-area" id="canvas-area">
+      <div class="canvas-panel">
+        <div class="canvas-panel-header">
+          <span>INPUT</span><span class="badge badge-orig">ORIGINAL</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="canvas-orig"></canvas>
+          <div class="drop-overlay" id="drop-hint">
+            <div class="big">⊕</div>
+            <div>DROP IMAGE HERE</div>
+            <div style="font-size:10px;color:var(--dim)">or use upload button</div>
+          </div>
+        </div>
+      </div>
+      <div class="canvas-panel">
+        <div class="canvas-panel-header">
+          <span>OUTPUT</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="badge badge-edge" id="algo-badge">SOBEL</span>
+            <button class="btn-dl" id="btn-dl">DL</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="position:relative">
+          <canvas id="canvas-edge"></canvas>
+          <div class="drop-overlay" id="result-hint">
+            <div class="big" style="opacity:0.2">⬡</div>
+            <div style="opacity:0.4">AWAITING PROCESS</div>
+          </div>
+          <div class="processing-overlay" id="proc-overlay">
+            <div class="spinner"></div>PROCESSING
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-strip">
+      <div class="info-cell">DIMENSIONS<div class="val" id="info-dim">—</div></div>
+      <div class="info-cell">ALGORITHM<div class="val" id="info-algo">—</div></div>
+      <div class="info-cell">EDGE PIXELS<div class="val" id="info-edges">—</div></div>
+      <div class="info-cell">EDGE DENSITY<div class="val" id="info-density">—</div></div>
+      <div class="info-cell">PROCESS TIME<div class="val" id="info-time">—</div></div>
+    </div>
+  </main>
+</div>
+
+<canvas id="canvas-work" style="display:none"></canvas>
+
+<script>
+const state = {
+  algo: 'sobel',
+  imageData: null,
+  view: 'split',
+};
+
+// --- DOM refs ---
+const canvasOrig = document.getElementById('canvas-orig');
+const canvasEdge = document.getElementById('canvas-edge');
+const canvasWork = document.getElementById('canvas-work');
+const ctxOrig = canvasOrig.getContext('2d');
+const ctxEdge = canvasEdge.getContext('2d');
+const ctxWork = canvasWork.getContext('2d');
+
+// --- Helpers ---
+function clamp(v, lo=0, hi=255) { return Math.max(lo, Math.min(hi, v|0)); }
+function getParam(id) { return +document.getElementById(id).value; }
+
+function gaussianKernel(radius) {
+  const size = radius * 2 + 1;
+  const sigma = radius / 2 || 0.5;
+  const k = [];
+  let sum = 0;
+  for (let y = 0; y < size; y++) {
+    k[y] = [];
+    for (let x = 0; x < size; x++) {
+      const dx = x - radius, dy = y - radius;
+      const v = Math.exp(-(dx*dx+dy*dy)/(2*sigma*sigma));
+      k[y][x] = v;
+      sum += v;
+    }
+  }
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++)
+      k[y][x] /= sum;
+  return k;
+}
+
+function toGray(data, w, h) {
+  const g = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const p = i * 4;
+    g[i] = 0.299 * data[p] + 0.587 * data[p+1] + 0.114 * data[p+2];
+  }
+  return g;
+}
+
+function convolve(gray, w, h, kernel) {
+  const r = (kernel.length - 1) / 2;
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v = 0;
+      for (let ky = 0; ky < kernel.length; ky++) {
+        for (let kx = 0; kx < kernel.length; kx++) {
+          const px = clamp(x + kx - r, 0, w-1);
+          const py = clamp(y + ky - r, 0, h-1);
+          v += gray[py * w + px] * kernel[ky][kx];
+        }
+      }
+      out[y * w + x] = v;
+    }
+  }
+  return out;
+}
+
+function convolveKernel(gray, w, h, kernel) {
+  const r = Math.floor(kernel.length / 2);
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v = 0;
+      for (let ky = 0; ky < kernel.length; ky++) {
+        for (let kx = 0; kx < kernel[0].length; kx++) {
+          const px = clamp(x + kx - r, 0, w-1);
+          const py = clamp(y + ky - r, 0, h-1);
+          v += gray[py * w + px] * kernel[ky][kx];
+        }
+      }
+      out[y * w + x] = v;
+    }
+  }
+  return out;
+}
+
+function blurGray(gray, w, h, radius) {
+  if (radius <= 0) return gray;
+  const k = gaussianKernel(radius);
+  return convolve(gray, w, h, k);
+}
+
+// ---- Sobel ----
+function applySobel(gray, w, h, threshold) {
+  const Kx = [[-1,0,1],[-2,0,2],[-1,0,1]];
+  const Ky = [[-1,-2,-1],[0,0,0],[1,2,1]];
+  const Gx = convolveKernel(gray, w, h, Kx);
+  const Gy = convolveKernel(gray, w, h, Ky);
+  const out = new Uint8ClampedArray(w * h * 4);
+  let edgeCount = 0;
+  for (let i = 0; i < w * h; i++) {
+    const mag = Math.sqrt(Gx[i]*Gx[i] + Gy[i]*Gy[i]);
+    const v = mag > threshold ? 255 : 0;
+    if (v) edgeCount++;
+    out[i*4] = out[i*4+1] = out[i*4+2] = v;
+    out[i*4+3] = 255;
+  }
+  return { pixels: out, edgeCount };
+}
+
+// ---- Prewitt ----
+function applyPrewitt(gray, w, h, threshold) {
+  const Kx = [[-1,0,1],[-1,0,1],[-1,0,1]];
+  const Ky = [[-1,-1,-1],[0,0,0],[1,1,1]];
+  const Gx = convolveKernel(gray, w, h, Kx);
+  const Gy = convolveKernel(gray, w, h, Ky);
+  const out = new Uint8ClampedArray(w * h * 4);
+  let edgeCount = 0;
+  for (let i = 0; i < w * h; i++) {
+    const mag = Math.sqrt(Gx[i]*Gx[i] + Gy[i]*Gy[i]);
+    const v = mag > threshold ? 255 : 0;
+    if (v) edgeCount++;
+    out[i*4] = out[i*4+1] = out[i*4+2] = v;
+    out[i*4+3] = 255;
+  }
+  return { pixels: out, edgeCount };
+}
+
+// ---- Laplacian ----
+function applyLaplacian(gray, w, h, threshold) {
+  const K = [[0,1,0],[1,-4,1],[0,1,0]];
+  const G = convolveKernel(gray, w, h, K);
+  const out = new Uint8ClampedArray(w * h * 4);
+  let edgeCount = 0;
+  for (let i = 0; i < w * h; i++) {
+    const v = Math.abs(G[i]) > threshold ? 255 : 0;
+    if (v) edgeCount++;
+    out[i*4] = out[i*4+1] = out[i*4+2] = v;
+    out[i*4+3] = 255;
+  }
+  return { pixels: out, edgeCount };
+}
+
+// ---- Canny ----
+function applyCanny(gray, w, h, loThresh, hiThresh) {
+  // Gradient
+  const Kx = [[-1,0,1],[-2,0,2],[-1,0,1]];
+  const Ky = [[-1,-2,-1],[0,0,0],[1,2,1]];
+  const Gx = convolveKernel(gray, w, h, Kx);
+  const Gy = convolveKernel(gray, w, h, Ky);
+
+  const mag = new Float32Array(w * h);
+  const dir = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    mag[i] = Math.sqrt(Gx[i]*Gx[i] + Gy[i]*Gy[i]);
+    dir[i] = Math.atan2(Gy[i], Gx[i]) * 180 / Math.PI;
+  }
+
+  // Non-maximum suppression
+  const nms = new Float32Array(w * h);
+  for (let y = 1; y < h-1; y++) {
+    for (let x = 1; x < w-1; x++) {
+      const i = y*w+x;
+      let angle = dir[i] % 180;
+      if (angle < 0) angle += 180;
+      let n1, n2;
+      if (angle < 22.5 || angle >= 157.5) { n1 = mag[y*w+x-1]; n2 = mag[y*w+x+1]; }
+      else if (angle < 67.5) { n1 = mag[(y-1)*w+x+1]; n2 = mag[(y+1)*w+x-1]; }
+      else if (angle < 112.5) { n1 = mag[(y-1)*w+x]; n2 = mag[(y+1)*w+x]; }
+      else { n1 = mag[(y-1)*w+x-1]; n2 = mag[(y+1)*w+x+1]; }
+      nms[i] = (mag[i] >= n1 && mag[i] >= n2) ? mag[i] : 0;
+    }
+  }
+
+  // Double threshold + hysteresis
+  const STRONG = 255, WEAK = 128, NONE = 0;
+  const edge = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (nms[i] >= hiThresh) edge[i] = STRONG;
+    else if (nms[i] >= loThresh) edge[i] = WEAK;
+    else edge[i] = NONE;
+  }
+  // Hysteresis
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let y = 1; y < h-1; y++) {
+      for (let x = 1; x < w-1; x++) {
+        const i = y*w+x;
+        if (edge[i] === WEAK) {
+          const neighbors = [
+            edge[(y-1)*w+x-1], edge[(y-1)*w+x], edge[(y-1)*w+x+1],
+            edge[y*w+x-1],                        edge[y*w+x+1],
+            edge[(y+1)*w+x-1], edge[(y+1)*w+x], edge[(y+1)*w+x+1],
+          ];
+          if (neighbors.some(n => n === STRONG)) {
+            edge[i] = STRONG; changed = true;
+          }
+        }
+      }
+    }
+  }
+  // Remove remaining weak
+  let edgeCount = 0;
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const v = edge[i] === STRONG ? 255 : 0;
+    if (v) edgeCount++;
+    out[i*4] = out[i*4+1] = out[i*4+2] = v;
+    out[i*4+3] = 255;
+  }
+  return { pixels: out, edgeCount };
+}
+
+// ---- Process ----
+function process() {
+  if (!state.imageData) return;
+  document.getElementById('proc-overlay').classList.add('show');
+
+  setTimeout(() => {
+    const t0 = performance.now();
+    const { data, width: w, height: h } = state.imageData;
+    const useGray = document.getElementById('opt-gray').checked;
+    const invert = document.getElementById('opt-invert').checked;
+
+    let gray = toGray(data, w, h);
+    let result, edgeCount;
+    const algo = state.algo;
+
+    if (algo === 'sobel') {
+      const blur = getParam('sobel-blur');
+      const thresh = getParam('sobel-thresh');
+      if (blur > 0) gray = blurGray(gray, w, h, blur);
+      ({ pixels: result, edgeCount } = applySobel(gray, w, h, thresh));
+    } else if (algo === 'canny') {
+      const blur = getParam('canny-blur');
+      const lo = getParam('canny-lo');
+      const hi = getParam('canny-hi');
+      gray = blurGray(gray, w, h, blur);
+      ({ pixels: result, edgeCount } = applyCanny(gray, w, h, lo, hi));
+    } else if (algo === 'prewitt') {
+      const blur = getParam('prewitt-blur');
+      const thresh = getParam('prewitt-thresh');
+      if (blur > 0) gray = blurGray(gray, w, h, blur);
+      ({ pixels: result, edgeCount } = applyPrewitt(gray, w, h, thresh));
+    } else if (algo === 'laplacian') {
+      const blur = getParam('lap-blur');
+      const thresh = getParam('lap-thresh');
+      if (blur > 0) gray = blurGray(gray, w, h, blur);
+      ({ pixels: result, edgeCount } = applyLaplacian(gray, w, h, thresh));
+    }
+
+    if (invert) {
+      for (let i = 0; i < result.length; i += 4) {
+        result[i] = 255 - result[i];
+        result[i+1] = 255 - result[i+1];
+        result[i+2] = 255 - result[i+2];
+      }
+    }
+
+    canvasEdge.width = w;
+    canvasEdge.height = h;
+    const imgData = new ImageData(result, w, h);
+    ctxEdge.putImageData(imgData, 0, 0);
+
+    document.getElementById('result-hint').style.display = 'none';
+    document.getElementById('proc-overlay').classList.remove('show');
+
+    const t1 = performance.now();
+    const density = ((edgeCount / (w * h)) * 100).toFixed(1);
+
+    document.getElementById('info-dim').textContent = `${w} × ${h}`;
+    document.getElementById('info-algo').textContent = algo.toUpperCase();
+    document.getElementById('info-edges').textContent = edgeCount.toLocaleString();
+    document.getElementById('info-density').textContent = `${density}%`;
+    document.getElementById('info-time').textContent = `${(t1-t0).toFixed(1)}ms`;
+    document.getElementById('hdr-dim').textContent = `${w}×${h}`;
+    document.getElementById('hdr-edges').textContent = `${density}%`;
+  }, 10);
+}
+
+// ---- Load image ----
+function loadImage(src) {
+  const img = new Image();
+  img.onload = () => {
+    const maxW = 1200, maxH = 900;
+    let w = img.width, h = img.height;
+    if (w > maxW) { h = h * maxW / w; w = maxW; }
+    if (h > maxH) { w = w * maxH / h; h = maxH; }
+    w = Math.round(w); h = Math.round(h);
+
+    canvasOrig.width = w; canvasOrig.height = h;
+    canvasWork.width = w; canvasWork.height = h;
+    ctxOrig.drawImage(img, 0, 0, w, h);
+    state.imageData = ctxOrig.getImageData(0, 0, w, h);
+
+    document.getElementById('drop-hint').classList.add('hidden');
+    document.getElementById('btn-run').disabled = false;
+    if (document.getElementById('opt-auto').checked) process();
+  };
+  img.src = src;
+}
+
+// ---- Events ----
+document.getElementById('file-input').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) loadImage(URL.createObjectURL(f));
+});
+
+document.getElementById('upload-area').addEventListener('dragover', e => {
+  e.preventDefault();
+  e.currentTarget.style.borderColor = 'var(--accent)';
+});
+document.getElementById('upload-area').addEventListener('dragleave', e => {
+  e.currentTarget.style.borderColor = '';
+});
+document.getElementById('upload-area').addEventListener('drop', e => {
+  e.preventDefault();
+  e.currentTarget.style.borderColor = '';
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadImage(URL.createObjectURL(f));
+});
+
+// Global drop
+document.body.addEventListener('dragover', e => e.preventDefault());
+document.body.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadImage(URL.createObjectURL(f));
+});
+
+document.querySelectorAll('.algo-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.algo-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.algo = btn.dataset.algo;
+    document.querySelectorAll('[id^="params-"]').forEach(p => p.style.display = 'none');
+    document.getElementById(`params-${state.algo}`).style.display = 'flex';
+    document.getElementById('algo-badge').textContent = state.algo.toUpperCase();
+    document.getElementById('hdr-algo').textContent = state.algo.toUpperCase();
+    if (state.imageData && document.getElementById('opt-auto').checked) process();
+  });
+});
+
+// Slider live update
+document.querySelectorAll('input[type=range]').forEach(sl => {
+  const valEl = document.getElementById('val-' + sl.id);
+  sl.addEventListener('input', () => {
+    if (valEl) valEl.textContent = sl.value;
+    if (state.imageData && document.getElementById('opt-auto').checked) {
+      clearTimeout(sl._t);
+      sl._t = setTimeout(process, 120);
+    }
+  });
+});
+
+document.querySelectorAll('.view-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.view = btn.dataset.view;
+    const area = document.getElementById('canvas-area');
+    const panels = area.querySelectorAll('.canvas-panel');
+    if (state.view === 'split') {
+      area.classList.remove('single');
+      panels.forEach(p => p.style.display = 'flex');
+    } else if (state.view === 'original') {
+      area.classList.add('single');
+      panels[0].style.display = 'flex';
+      panels[1].style.display = 'none';
+    } else {
+      area.classList.add('single');
+      panels[0].style.display = 'none';
+      panels[1].style.display = 'flex';
+    }
+  });
+});
+
+document.getElementById('btn-run').addEventListener('click', process);
+
+document.getElementById('btn-dl').addEventListener('click', () => {
+  if (!canvasEdge.width) return;
+  const a = document.createElement('a');
+  a.download = `edges_${state.algo}.png`;
+  a.href = canvasEdge.toDataURL();
+  a.click();
+});
+
+document.getElementById('opt-invert').addEventListener('change', () => {
+  if (state.imageData) process();
+});
+document.getElementById('opt-gray').addEventListener('change', () => {
+  if (state.imageData) process();
+});
+</script>
+</body>
+</html>
